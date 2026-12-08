@@ -1,5 +1,6 @@
 """Archive the original published 1X/X2 pick and settle it against a final score."""
 
+from selection import qualifies
 import json
 import os
 from urllib.request import urlopen
@@ -85,16 +86,15 @@ def update_history(history, snapshot, scores):
             if replacement in fixture_details:
                 pick['kickoff']=fixture_details[replacement].get('kickoff')
     archived = {(pick.get('fixtureId', pick['id']), pick['market']) for pick in picks.values()}
-    minimum=snapshot.get('pickMinimum',.875)
     qualifying={(pick.get('fixtureId',pick['id']),pick['market']) for pick in picks.values()
-                if pick['prob']>=minimum}
+                if qualifies(pick['prob'],pick['market'])}
     leagues = {league['code']: league['name'] for league in snapshot['leagues']}
 
     for match in snapshot['matches']:
         if not match.get('pick'):
             continue
         key=(match['id'],match['market'])
-        if key in archived and (match['prob']<minimum or key in qualifying):
+        if key in archived and (not qualifies(match['prob'],match['market']) or key in qualifying):
             continue
         pick_id = match['id'] if match['id'] not in picks else f"{match['id']}|{match['market']}"
         if pick_id in picks:

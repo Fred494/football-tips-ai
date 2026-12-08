@@ -1,3 +1,4 @@
+from selection import qualifies, preferred_market
 """Train a separate 90-minute double-chance model for national teams."""
 import json
 from collections import defaultdict
@@ -169,8 +170,8 @@ def predict_internationals(today, timezone, threshold, summary, measure, standin
         raw=calibration.predict(model.predict_proba(xe),test_codes)
         p=apply_penalty(raw,split[2])
         q=np.stack((1-p[:,2],1-p[:,0]),axis=1)
-        best=q.argmax(axis=1)
-        eligible=q.max(axis=1)>=threshold
+        best=preferred_market(p)
+        eligible=np.where(best==0,qualifies(q[:,0],'1X'),qualifies(q[:,1],'X2'))
         hit=np.where(best==0,ye!=2,ye!=0)
         evaluation=dict(**measure(p,ye),name=name,
                         calibration=calibration.method,calibratedLeagues=sorted(calibration.offsets),
@@ -209,7 +210,7 @@ def predict_internationals(today, timezone, threshold, summary, measure, standin
             m['qualificationWinChange']=dict(home=float(probs[0]-base_probs[0]),
                                              away=float(probs[2]-base_probs[2]))
 
-            excluded=2 if probs[2]<=probs[0] else 0
+            excluded=2 if int(preferred_market(probs))==0 else 0
             x_alt=np.repeat(x[None,:],len(x),axis=0)
             np.fill_diagonal(x_alt,median)
             alt=adjust_qualification(

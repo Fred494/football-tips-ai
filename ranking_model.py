@@ -1,3 +1,4 @@
+from selection import qualifies, preferred_market
 """Temporally evaluate a UEFA coefficient model for clubs lacking full match features."""
 from collections import defaultdict
 import numpy as np
@@ -66,7 +67,7 @@ def run(games,matches,today,measure,standings):
                 continue
             x,details=value
             probs=forecast([x],temp)[0]
-            excluded=2 if probs[2]<=probs[0] else 0
+            excluded=2 if int(preferred_market(probs))==0 else 0
             alt=np.tile(x,(2,1)).astype(float)
             np.fill_diagonal(alt,median)
             reference=forecast(alt,temp)

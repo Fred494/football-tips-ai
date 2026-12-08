@@ -82,3 +82,5 @@ A separate experimental logistic model uses official UEFA club coefficients and 
 Team logos are reconciled by provider aliases using ESPN team lists, published tables and official UEFA ranking badges.
 
 Supplementary badge sources for archived clubs include the official Liga Portugal asset catalogue, MLSZ club emblems and Zerozero. Existing team-name aliases keep their identities when applying a badge.
+
+1X selections and their historical view require strictly more than 85%. X2 requires at least 87.5%. The top-five home risk rule continues to include yellow 1X picks. Model evaluation applies the market-specific thresholds.

@@ -12,6 +12,7 @@ from scipy.special import softmax
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import log_loss
+from selection import qualifies, preferred_market
 from window import history_start
 from ranking_model import run as coefficient_model
 from crest_data import apply_crests
@@ -289,11 +290,11 @@ def predict(model, x, temperature):
 def measure(p,y,risk=None):
     q=np.stack((1-p[:,2],1-p[:,0]),axis=1)
     hits=np.stack((y!=2,y!=0),axis=1)
-    best=q.argmax(axis=1)
+    best=preferred_market(p)
     if risk is not None:
         best=np.where(risk,0,best)
     i=np.arange(len(y))
-    qualified=q[i,best]>=PICK_MINIMUM
+    qualified=np.where(best==0,qualifies(q[:,0],'1X'),qualifies(q[:,1],'X2'))
     return dict(n=len(y),logLoss=round(log_loss(y,p,labels=[0,1,2]),4),
                 brier=round(float(np.mean((p-np.eye(3)[y])**2)*3),4),
                 doubleBrier=np.round(((q-hits)**2).mean(axis=0),4).tolist(),
@@ -397,15 +398,15 @@ def build():
         p=calibration.predict(model.predict_proba(xe),league_ids)
         q=np.stack((1-p[:,2],1-p[:,0]),axis=1)
         exceptions=np.array([r[7] for r in test],dtype=bool)
-        best=np.where(exceptions,0,q.argmax(axis=1))
+        best=np.where(exceptions,0,preferred_market(p))
         scores=q[np.arange(len(ye)),best]
         hit=np.where(best==0,ye!=2,ye!=0)
         bands=[]
-        for lo,hi in zip([.875,.9,.95],[.9,.95,1.01]):
-            mask=(scores>=lo)&(scores<hi)
+        for lo,hi in zip([.85,.875,.9,.95],[.875,.9,.95,1.01]):
+            mask=np.where(best==0,qualifies(scores,'1X'),qualifies(scores,'X2'))&(scores>=lo)&(scores<hi)
             if mask.any():
                 bands.append(dict(lo=lo,hi=min(hi,1),n=int(mask.sum()),expected=float(scores[mask].mean()),observed=float(hit[mask].mean())))
-        qualifying=(scores>=PICK_MINIMUM)&~exceptions
+        qualifying=np.where(best==0,qualifies(scores,'1X'),qualifies(scores,'X2'))&~exceptions
         risk_scores=q[:,0]
         risk_hits=ye!=2
         match_days={r[0] for r in test}
@@ -445,7 +446,7 @@ def build():
                 np.fill_diagonal(x_alt,active_median)
                 alt=(predict(active_model,x_alt,active_temp) if m['playersUsed'] else
                      calibration.predict(model.predict_proba(x_alt),np.repeat(m['league'],len(x))))
-                excluded=2 if probs[2]<=probs[0] else 0
+                excluded=2 if int(preferred_market(probs))==0 else 0
                 m['market']='1X' if excluded==2 else 'X2'
                 m['prob']=(1-probs[excluded]).item()
                 m['homeException']=home_exception(m['stats'],m['table'],m['home'],m['away'])
@@ -461,7 +462,7 @@ def build():
         TODAY,LISBON,PICK_MINIMUM,summary,measure,standings)
     leagues.extend(national_leagues)
     matches.extend(national_matches)
-    snapshot=dict(coefficientEvaluation=coefficient_evaluation,historyStart=history_start(TODAY).isoformat(),riskRule='Top-five host versus bottom-five visitor',internationalEvaluation=national_evaluation,updated=timestamp,day=TODAY.isoformat(),source=BASE,pickMinimum=PICK_MINIMUM,leagues=leagues,matches=matches,evaluation=evaluation)
+    snapshot=dict(coefficientEvaluation=coefficient_evaluation,historyStart=history_start(TODAY).isoformat(),riskRule='Top-five host versus bottom-five visitor',internationalEvaluation=national_evaluation,updated=timestamp,day=TODAY.isoformat(),source=BASE,pickMinimum=PICK_MINIMUM,homePickMinimum=.85,leagues=leagues,matches=matches,evaluation=evaluation)
     club_tables=ROOT/'data'/'club-tables.json'
     if club_tables.exists():
         display_tables=json.loads(club_tables.read_text())

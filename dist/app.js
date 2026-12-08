@@ -56,6 +56,7 @@ function playerBox(m){
 }
 function hero(k,h,p){return '<section class="hero"><div class="kicker">'+esc(k)+'</div><h1>'+esc(h)+'</h1><p>'+esc(p)+'</p></section>';}
 function tile(label,value){return '<div class="tile"><strong>'+esc(value)+'</strong><small>'+esc(label)+'</small></div>';}
+const qualifiesPick = p => p.market==='1X'?p.prob>.85:p.market==='X2'&&p.prob>=.875;
 const minimumPick = () => data.pickMinimum ?? .875;
 function beforeStart(m,today){
   if(m.day!==today) return m.day>today;
@@ -119,7 +120,7 @@ function predictions(){
     '<div class="date-grid" aria-label="Match dates">'+dates.map(day=>{
       const active=dateSelected(day,start);
       return '<button class="date-chip '+(active?'active':'')+'" data-day="'+day+'" aria-pressed="'+active+'"><span>'+esc(day===today?'Today':dateLabel(day,{weekday:'short'}))+'</span><strong>'+esc(dateLabel(day,{day:'numeric',month:'short'}))+'</strong></button>';
-    }).join('')+'</div><p class="criteria">Picks at '+(minimumPick()*100).toFixed(1)+'% or higher, ranked by calibrated probability within each day. ARRISCADO marks every top-five home team facing a bottom-five opponent.</p><div id="results"></div>';
+    }).join('')+'</div><p class="criteria">1X above 85%; X2 at 87.5% or higher, ranked by calibrated probability within each day. ARRISCADO marks every top-five home team facing a bottom-five opponent.</p><div id="results"></div>';
   document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
     const day=b.dataset.day;
     const selection=day===start?hiddenStartDays:visibleDays;
@@ -292,7 +293,7 @@ function qualificationBox(m){
 }
 function leaguePerformanceBox(m){
  const l=getLeague(m.league), e=leagueHit(l.code);
- return '<section class="box full"><h3>Performance by league</h3><div class="table-scroll"><table><thead><tr><th>League</th><th>Picks ≥87.5%</th><th>Hit rate ≥87.5%</th></tr></thead><tbody><tr><td>'+esc(l.name)+'</td><td>'+esc(e?.selectedN??'—')+'</td><td>'+rateLabel(e?.selected)+'</td></tr></tbody></table></div><p>Historical backtest results. Club competitions use monthly test windows. This is separate from the probability for this match.</p></section>';
+ return '<section class="box full"><h3>Performance by league</h3><div class="table-scroll"><table><thead><tr><th>League</th><th>Eligible picks</th><th>Eligible hit rate</th></tr></thead><tbody><tr><td>'+esc(l.name)+'</td><td>'+esc(e?.selectedN??'—')+'</td><td>'+rateLabel(e?.selected)+'</td></tr></tbody></table></div><p>Historical backtest results. Club competitions use monthly test windows. This is separate from the probability for this match.</p></section>';
 }
 function standingsTable(rows,limit,international){
  return table(['#','Team','P','W','D','L','DIFF','GLS','Last 5','PTS'],rows.slice(0,limit).map((r,i)=>
@@ -341,7 +342,7 @@ function competitionPerformance(national){
    return '<tr><td>'+esc(l.name)+'</td><td>'+esc(e?.selectedN??'—')+'</td><td>'+rateLabel(e?.selected)+'</td></tr>';
  }).join('');
  return '<section class="box full"><h3>'+ (national?'National competitions':'Club competitions')+'</h3>'+
-   table(['Competition','Picks ≥87.5%','Hit rate ≥87.5%'],rows)+
+   table(['Competition','Eligible picks','Eligible hit rate'],rows)+
    '<p>'+(national?'A rate appears where verified regulation-time scores were available for testing.':'Ranked by historical hit rate in monthly tests using only earlier matches. Small samples can produce unusually high or low rates.')+'</p></section>';
 }
 function marketCalibration(clubs,nations){
@@ -349,11 +350,11 @@ function marketCalibration(clubs,nations){
    ...data.leagues.map(l=>[l.name,(l.international?nations:clubs)?.holdoutLeagues?.[l.code]])];
  const rows=sets.flatMap(([name,e])=>Object.entries(e?.markets??{}).map(([market,m])=>
    row([name,market,e.n,m.brier.toFixed(4),m.logLoss.toFixed(4),m.above,
-        pct(m.hitAbove),m.bands.filter(b=>b.lo>=.875).map(b=>
+        pct(m.hitAbove),m.bands.filter(b=>b.lo>=(market==='1X'?.85:.875)).map(b=>
           (b.lo*100).toFixed(1)+'–'+(b.hi*100).toFixed(1)+'%: '+pct(b.expected)+' / '+pct(b.observed)+' (n='+b.n+')'
         ).join(' · ')||'—'])));
  return '<details class="box full"><summary>Calibration by league and market</summary>'+
-   table(['Competition','Market','Test matches','Brier','Log loss','≥87.5%','Hit rate ≥87.5%','87.5%+ bands · predicted / observed'],rows.join(''))+
+   table(['Competition','Market','Test matches','Brier','Log loss','Eligible','Eligible hit rate','Eligible bands · predicted / observed'],rows.join(''))+
    '<p>Test-period breakdown. Competition adjustments are used only when selected in validation and supported by enough prior results.</p></details>';
 }
 function qualificationTest(intl){
@@ -380,7 +381,7 @@ function coefficientPerformance(){
  return '<section class="box full"><h3>UEFA ranking experiment</h3><p>'+esc(e.name)+
    ' · '+(e.enabled?'Available for fixtures without a full team model':'Evaluation only')+
    ' · '+e.forecastsAdded+' forecasts added</p>'+
-   table(['Test matches','Log loss','Brier','Picks ≥87.5%','Hit rate ≥87.5%'],
+   table(['Test matches','Log loss','Brier','Eligible picks','Eligible hit rate'],
      row([e.n,e.logLoss,e.brier,e.selectedN,pct(e.selected)]))+
    '<p>Test dates '+esc(e.start)+' to '+esc(e.end)+'. Official season-end coefficients are used only after their recorded availability date. UEFA coefficients summarize five seasons. Match history is restricted to two years.</p></section>';
 }
@@ -390,9 +391,9 @@ function performance(){
   main.innerHTML=hero('Out-of-sample evaluation','Model performance','Historical forecasts tested on matches dated after training and calibration.')+
     (!e?'<p class="notice">Insufficient verified results to evaluate a model.</p>':
       '<p>'+esc(e.name)+' · Test window '+esc(e.start)+' to '+esc(e.end)+' · '+e.train+' training matches since '+esc(e.trainingStart)+' · '+e.validation+' calibration matches</p>'+
-      '<div class="stats">'+tile('Test matches',e.n)+tile('Picks ≥87.5%',e.selectedN)+tile('Hit rate ≥87.5%',pct(e.selected))+tile('Multiclass log loss',e.logLoss)+tile('Multiclass Brier',e.brier)+'</div>'+
-      '<div class="grid"><section class="box full"><h3>Calibration by probability band</h3>'+table(['Band','Matches','Mean forecast','Observed success'],e.bands.filter(b=>b.lo>=.875).map(b=>row([(b.lo*100).toFixed(1)+'–'+(b.hi*100).toFixed(1)+'%',b.n,pct(b.expected),pct(b.observed)])).join(''))+'</section>'+
-      '<section class="box"><h3>Historical '+(minimumPick()*100).toFixed(1)+'% filter</h3>'+table(['Qualifying matches','Hit rate','Matchdays with picks'],row([e.displayed.n,pct(e.displayed.hit),e.displayed.days+' / '+e.displayed.matchDays]))+'<p>'+e.displayed.exceptions+' ARRISCADO picks · '+pct(e.displayed.exceptionHit)+' observed hit rate.</p><p>Tests the probability rule on completed fixtures. Historical feed availability could not be replayed.</p></section>'+
+      '<div class="stats">'+tile('Test matches',e.n)+tile('Eligible picks',e.selectedN)+tile('Eligible hit rate',pct(e.selected))+tile('Multiclass log loss',e.logLoss)+tile('Multiclass Brier',e.brier)+'</div>'+
+      '<div class="grid"><section class="box full"><h3>Calibration by probability band</h3>'+table(['Band','Matches','Mean forecast','Observed success'],e.bands.filter(b=>b.lo>=.85).map(b=>row([(b.lo*100).toFixed(1)+'–'+(b.hi*100).toFixed(1)+'%',b.n,pct(b.expected),pct(b.observed)])).join(''))+'</section>'+
+      '<section class="box"><h3>Historical market thresholds</h3>'+table(['Qualifying matches','Hit rate','Matchdays with picks'],row([e.displayed.n,pct(e.displayed.hit),e.displayed.days+' / '+e.displayed.matchDays]))+'<p>'+e.displayed.exceptions+' ARRISCADO picks · '+pct(e.displayed.exceptionHit)+' observed hit rate.</p><p>Tests the probability rule on completed fixtures. Historical feed availability could not be replayed.</p></section>'+
       '<section class="box"><h3>Model comparison</h3>'+table(['Model','Training matches','Log loss','Brier'],e.models.map(m=>row([m.name,m.train,m.logLoss,m.brier])).join(''))+'</section>'+
       (e.ablations?'<section class="box full"><h3>Form and venue tests</h3>'+table(['Features','Log loss','Brier'],e.ablations.map(m=>row([m.name,m.logLoss,m.brier])).join(''))+'</section>':'')+
       competitionPerformance(false)+competitionPerformance(true)+marketCalibration(e,intl)+coefficientPerformance()+'</div>'+(intl?'<section class="box"><h3>National team model</h3><p>'+intl.n+' held-out international matches · '+intl.above+' above the threshold · '+pct(intl.hitAbove)+' hit rate</p>'+activeCalibration(intl)+table(['Model','Log loss','Brier'],(intl.models||[]).map(m=>row([m.name,m.logLoss,m.brier])).join(''))+qualificationTest(intl)+'</section>':''));
@@ -412,7 +413,7 @@ const historyOptions = entries => entries.map(([value, label]) =>
 
 function renderHistory(content, history) {
   const today = dayNow();
-  const archived = history.picks.filter(pick => pick.prob >= .875 && Object.hasOwn(historyStatus, pick.status) &&
+  const archived = history.picks.filter(pick => qualifiesPick(pick) && Object.hasOwn(historyStatus, pick.status) &&
     (pick.day < today || (pick.day === today &&
       (pick.status !== 'pending' || (pick.kickoff && !beforeStart(pick,today))))));
   const leagues = [...new Map(archived.map(pick => [pick.league, pick.leagueName]))]
@@ -477,7 +478,7 @@ function renderHistory(content, history) {
 
 let historyRequest;
 async function historyPage() {
-  main.innerHTML = hero('Resultados das Top Picks', 'Histórico', 'Palpites publicados com probabilidade original de 87,5% ou mais, avaliados pelo resultado aos 90 minutos.');
+  main.innerHTML = hero('Resultados das Top Picks', 'Histórico', 'Palpites publicados com probabilidade original superior a 85% em 1X ou de pelo menos 87,5% em X2, avaliados pelo resultado aos 90 minutos.');
   const content = document.createElement('div');
   content.textContent = 'A carregar o histórico…';
   main.append(content);

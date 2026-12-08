@@ -1,6 +1,7 @@
 """Shared publication policy for Top Picks and the settlement archive."""
 from datetime import datetime, timedelta
 
+from selection import qualifies, preferred_market
 from history import before_kickoff
 from scoreboard_data import key as club_key
 
@@ -35,5 +36,11 @@ def assign_picks(snapshot):
                 match['why']=[]
             match['market'] = '1X'
             match['prob'] = float(1-match['breakdown'][2])
-        elif probability >= MINIMUM:
-            match['pick'] = 'standard'
+        else:
+            chosen=int(preferred_market(match['breakdown']))
+            market='1X' if chosen==0 else 'X2'
+            probability=float(1-match['breakdown'][2 if chosen==0 else 0])
+            if qualifies(probability,market):
+                if match.get('market')!=market:
+                    match['why']=[]
+                match.update(pick='standard',market=market,prob=probability)
