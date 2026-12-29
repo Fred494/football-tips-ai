@@ -1,5 +1,15 @@
 # Football Edge AI
 
+## Current publication and GitHub Pages synchronization
+
+The canonical dashboard is https://football-edge-ai.thinberyl8.chatgpt.site/ . Its daily refresh maintains the complete competition scope and the audited ledger of recommendations actually published before kickoff. GitHub Pages copies that same public publication every 30 minutes (scheduler delays are possible), instead of independently training an older model. Opening the dashboard checks for new data every five minutes and on returning to the tab.
+
+`python sync_published_site.py` stages public assets, verifies matching forecast/history publication keys and freshness, requires 1X >85% and X2 >=87.5% for every offered Top Pick, and copies local club badges. A failed synchronization does not deploy. Source credentials and unpublished source data are never copied. The original source and model below are retained for reference; they no longer drive the Pages publication. The Sites source is maintained separately.
+
+Validation: `python -m unittest -q test_pages_sync`.
+
+## Archived model documentation
+
 An explainable 1X/X2 dashboard built from real fixture and score feeds. The dashboard is a static rendering of a data and model snapshot. Python performs ingestion, training, calibration, evaluation and forecast generation before publication.
 
 ## Run locally

@@ -17,6 +17,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
@@ -25,25 +26,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/cache@v4
-        with:
-          path: |
-            data/forecasts.sqlite
-            data/scoreboard.json
-            data/international-fixtures.json
-            data/afcon-fixtures.json
-          key: forecast-history-${{ github.run_id }}
-          restore-keys: forecast-history-
-      - run: pip install -r requirements.txt
-      - run: python fetch_data.py
-      - run: python results_feed.py
-      - run: python european_data.py
-      - run: python international_data.py
-      - run: python club_tables.py
-      - run: python scoreboard_data.py
-      - run: python ranking_data.py
-      - run: python crest_data.py
-      - run: python build.py
+      - name: Check publication validation
+        run: python -m unittest -q test_pages_sync
+      - name: Synchronize the canonical published dashboard
+        run: python sync_published_site.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
